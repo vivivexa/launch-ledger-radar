@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch Ledger — token launch radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+<div>
+  <h1>Launch Ledger</h1>
+  <p class="sub">A token launch radar that shows its working: fitted at runtime, tested out-of-sample, recomputed by this page.</p>
+</div>
+<div class="snap" id="snapLine">Snapshot loading…</div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<p class="formula" id="formulaLine"></p>
+
+<section class="panel">
+<h2>Accounting</h2>
+<div class="acct" id="acctBar"></div>
+<p class="note" id="acctNote"></p>
+</section>
+
+<div class="integrity" id="integrity"></div>
+
+<section class="panel" id="evidence">
+<h2>Evidence: what earned its place</h2>
+<p class="note">Shipped value is built in order (size, category, chains); challengers are tested against shipped. Pass = median miss falls in <strong>both</strong> tests (leave-one-out, walk-forward, oldest 70%) and mean |log error| does not rise in both. Median down, mean up in both = mixed — held out. Controls: shuffled growth.</p>
+<div class="evgrid">
+  <div><h3>Value terms — median miss × · mean |log err|</h3><table class="mini" id="valueTerms"></table></div>
+  <div><h3>Token-odds terms — Brier / AUC</h3><table class="mini" id="oddsTerms"></table></div>
+  <div><h3>Range honesty</h3><div id="rangeHonesty"></div></div>
+</div>
+<p class="reading" id="evReading"></p>
+</section>
+
+<section class="panel controls">
+<div class="ctl-row">
+  <label>Deposit
+    <select id="depSel">
+      <option value="1000">$1,000</option>
+      <option value="3000" selected>$3,000</option>
+      <option value="10000">$10,000</option>
+      <option value="30000">$30,000</option>
+    </select>
+  </label>
+  <label>Drop share <span id="shareVal">7.0%</span>
+    <input type="range" id="shareRange" min="1" max="20" step="0.5" value="7">
+  </label>
+  <label>Horizon <span id="weeksVal">12 weeks</span>
+    <input type="range" id="weeksRange" min="4" max="26" step="1" value="12">
+  </label>
+  <span class="note">board.json = default scenario; controls recompute live.</span>
+</div>
+<div class="ctl-row">
+  <nav class="tabs" id="laneTabs">
+    <button data-lane="all" class="on">All</button>
+    <button data-lane="FARM">FARM</button>
+    <button data-lane="MARGINAL">Marginal</button>
+    <button data-lane="SKIP">Skip</button>
+    <button data-lane="watch">Watchlist</button>
+    <button data-lane="early">Early</button>
+  </nav>
+  <input type="search" id="searchBox" placeholder="Search protocol or slug">
+  <select id="catSel"><option value="">All categories</option></select>
+  <select id="chainSel"><option value="">All chains</option></select>
+  <button id="resetBtn" type="button">Reset</button>
+  <button id="csvBtn" type="button">CSV</button>
+  <button id="jsonBtn" type="button">JSON</button>
+</div>
+<p class="note" id="rowCount"></p>
+</section>
+
+<main id="boardView">
+<table class="board" id="boardTable">
+  <thead><tr>
+    <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="tvl">TVL</th>
+    <th data-k="ch7">7D</th><th data-k="age">No-token age</th><th data-k="odds">Token odds</th>
+    <th data-k="ifL">If it launches</th><th data-k="impl">Implied value</th><th>P25–P75</th>
+    <th data-k="net">Verdict (net)</th><th data-k="netHour">Net / hour</th>
+  </tr></thead>
+  <tbody id="boardBody"></tbody>
+</table>
+<p class="note">Sort by column; click a row for its ledger page.</p>
+</main>
+
+<section id="detailView" hidden>
+<button id="backBtn" type="button">← Back to board</button>
+<div id="detailBody"></div>
+</section>
+
+<footer>
+<p>Method: value if it launches = size+chains curve × shrunk category effects from traded peers; odds = logistic fit on all 758 records; implied = their product. Gas assumption: Ethereum $6.00/tx, major L2/alt-L1 $0.35, unknown $1.20. Benchmark: 4% T-bill. Data: DefiLlama snapshot above.</p>
+</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
