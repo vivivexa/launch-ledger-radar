@@ -8,7 +8,7 @@
 // library. Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   MAKEFUN_OUTPUT_DIR=out node main.ts --input ../kit/input/snapshot.json
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
@@ -45,24 +45,37 @@ if (issue !== null) {
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 
-function copyFiles(from: string, to: string): string[] {
+function copyFiles(from: string, to: string, skip: ReadonlySet<string> = new Set()): string[] {
   if (!existsSync(from)) return [];
   mkdirSync(to, { recursive: true });
   const copied: string[] = [];
   for (const name of readdirSync(from)) {
-    if (name.startsWith('.')) continue;
+    if (name.startsWith('.') || skip.has(name)) continue;
     const path = join(from, name);
     if (!statSync(path).isFile()) continue;
+    // Clear any stale destination first: a previous run's copies are
+    // read-only (see below), and copyFileSync cannot overwrite those.
+    rmSync(join(to, name), { force: true });
     copyFileSync(path, join(to, name));
     copied.push(name);
   }
   return copied;
 }
 
-copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
+// The grader mounts the repository read-only (files 0444), and copyFileSync
+// carries that mode into /output. Copying dashboard/data.js would therefore
+// leave a read-only file that the write below cannot overwrite (EACCES as
+// the grader user). Skip the copy instead: the dataset is regenerated from
+// the board just fitted, so the write creates a fresh writable file with
+// the same bytes. Removing any stale data.js first keeps that true even
+// when /output is reused. The other dashboard files are only read
+// afterwards, and board.json / dossier.json are fresh writes, so they
+// need no such care.
+const dashboardCopied = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'), new Set(['data.js']));
 // The dataset ships inside dashboard/ so the dossier text carries the data
 // behind every screenshot; this run rewrites it from the board just fitted.
-writeFileSync(join(out, 'dashboard', 'data.js'), dataScript(data));
+rmSync(join(out, 'dashboard', 'data.js'), { force: true });
+writeFileSync(join(out, 'dashboard', 'data.js'), dataScript(data), { mode: 0o644 });
 
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
@@ -81,5 +94,5 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEX
 const lanes = (report as { lanes: Record<string, number> }).lanes;
 process.stdout.write(
   `launch ledger: ${snapshot.protocols.length} protocols, ${board.length} ranked (${lanes.watchlist} watchlist, ${lanes.early} early, ${lanes.offlist} off-list), ${lanes.live} live set aside, ${lanes.setAside} set aside\n` +
-    `launch ledger: wrote board.json, dashboard/data.js, dashboard (${3 + 1} files), screenshots (${shots.length} images), dossier.json\n`,
+    `launch ledger: wrote board.json, dashboard/data.js, dashboard (${dashboardCopied.length + 1} files), screenshots (${shots.length} images), dossier.json\n`,
 );
